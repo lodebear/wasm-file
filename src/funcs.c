@@ -356,6 +356,17 @@ file_buffer(struct magic_set *ms, int fd, struct stat *st,
 
 	buffer_init(&b, fd, st, buf, nb);
 	ms->mode = b.st.st_mode;
+#ifdef __wasi__
+	/*
+	 * Some rules look at the end of the file. Reads are slow in the sandbox,
+	 * so do not read a file again when all of it is in the buffer.
+	 */
+	if (fd != -1 && S_ISREG(b.st.st_mode) &&
+	    b.st.st_size == CAST(off_t, nb) && (b.ebuf = malloc(nb)) != NULL) {
+		memcpy(b.ebuf, buf, nb);
+		b.elen = nb;
+	}
+#endif
 
 	if (nb == 0) {
 		def = "empty";
