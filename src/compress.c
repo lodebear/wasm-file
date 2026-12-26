@@ -61,6 +61,9 @@ typedef void (*sig_t)(int);
 #ifdef HAVE_SYS_WAIT_H
 #include <sys/wait.h>
 #endif
+#ifdef __wasi__
+#include "compat.h"
+#endif
 #if defined(HAVE_SYS_TIME_H)
 #include <sys/time.h>
 #endif
@@ -485,6 +488,12 @@ file_protected int
 file_pipe2file(struct magic_set *ms, int fd, const void *startbuf,
     size_t nbytes)
 {
+#ifdef __wasi__
+	/* A guest cannot use a file after unlink(). Keep the data in memory. */
+	if ((fd = compat_pipe2file(fd, startbuf, nbytes)) == -1)
+		file_error(ms, errno, "cannot copy the data from the pipe");
+	return fd;
+#else
 	char buf[4096];
 	ssize_t r;
 	int tfd;
@@ -563,6 +572,7 @@ file_pipe2file(struct magic_set *ms, int fd, const void *startbuf,
 		return -1;
 	}
 	return fd;
+#endif
 }
 #if HAVE_FORK
 #ifdef BUILTIN_DECOMPRESS
