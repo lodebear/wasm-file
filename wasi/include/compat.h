@@ -10,4 +10,9 @@
  * with errno. */
 int compat_pipe2file(int fd, const void *start, size_t size);
 
+/* The compiled database, which is part of the component. Both are missing in
+ * the first link: that program compiles the database. */
+extern const unsigned char compat_database[] __attribute__((weak));
+extern const size_t compat_database_size __attribute__((weak));
+
 #endif

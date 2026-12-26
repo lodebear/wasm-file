@@ -55,8 +55,8 @@ $CC $CFLAGS $CPPFLAGS -Wall -Wextra -c "$ROOT/wasi/compat.c" -o wasi/compat.o
 rm -f wasi/libwasicompat.a
 "$AR" rcs wasi/libwasicompat.a wasi/compat.o
 
-# The prefix sets the default database, /usr/share/misc/magic. The sandbox names
-# its own database in the variable MAGIC.
+# The prefix sets the name of the default database, /usr/share/misc/magic. The
+# component contains the database with this name.
 if [[ ! -f Makefile ]]; then
   "$ROOT/configure" --host=wasm32-wasip2 --build="$("$ROOT/config.guess")" --prefix=/usr \
     --enable-static --disable-shared --without-pic --disable-warnings \
@@ -71,9 +71,11 @@ make -j"$JOBS" -C src
 
 # Compile the database with the component, so that both have the same format.
 # FILE_COMPILE is the makefile setting for the program that does this.
-mkdir -p resources/magic
 rm -f magic/magic.mgc
 make -C magic FILE_COMPILE="$WASMTIME run --dir . $BUILD_DIR/src/file"
-cp magic/magic.mgc resources/magic/magic.mgc
+
+# Link again, now with the database as a part of the component.
+$CC $CFLAGS $CPPFLAGS -std=gnu23 -Wall -Wextra --embed-dir=magic -c "$ROOT/wasi/database.c" -o wasi/database.o
+rm -f src/file
+make -C src LIBS="$BUILD_DIR/wasi/database.o $LIBS"
 echo "Built $BUILD_DIR/src/file"
-echo "Built $BUILD_DIR/resources/magic/magic.mgc"
