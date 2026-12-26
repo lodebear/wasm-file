@@ -390,6 +390,32 @@ out:
 	DPRINTF("Zmagic returns %d\n", rv);
 	return rv;
 }
+#elif defined(__wasi__)
+/*
+ * A guest cannot start the program that uncompresses the data. Report an error
+ * for a compressed file: without it, -z and -Z would have no effect.
+ */
+file_protected int
+file_zmagic(struct magic_set *ms, const struct buffer *b,
+    const char *name __attribute__((__unused__)))
+{
+	size_t i, len;
+
+	if ((ms->flags & MAGIC_COMPRESS) == 0)
+		return 0;
+
+	for (i = 0; i < __arraycount(compr); i++) {
+		len = CAST(size_t, abs(compr[i].maglen));
+		if (b->flen < len || (compr[i].maglen < 0 ?
+		    !(*compr[i].u.func)(CAST(const unsigned char *, b->fbuf)) :
+		    memcmp(b->fbuf, compr[i].u.magic, len) != 0))
+			continue;
+		file_error(ms, 0, "cannot start a child process in this "
+		    "sandbox: %s %s", compr[i].argv[0], compr[i].argv[1]);
+		return -1;
+	}
+	return 0;
+}
 #endif
 /*
  * `safe' write for sockets and pipes.

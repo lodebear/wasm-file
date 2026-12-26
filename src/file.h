@@ -569,7 +569,7 @@ file_protected int file_printf(struct magic_set *, const char *, ...)
 file_protected int file_reset(struct magic_set *, int);
 file_protected int file_tryelf(struct magic_set *, const struct buffer *);
 file_protected int file_trycdf(struct magic_set *, const struct buffer *);
-#if HAVE_FORK
+#if HAVE_FORK || defined(__wasi__)
 file_protected int file_zmagic(struct magic_set *, const struct buffer *,
     const char *);
 #endif
