@@ -1137,7 +1137,13 @@ apprentice_sort(const void *a, const void *b)
 		if (x == 0) {
 			// Don't warn for DER
 			if (mpa.type == FILE_DER)
+#ifdef __wasi__
+				/* This qsort() does not keep equal entries in order. */
+				return ma->mp->lineno < mb->mp->lineno ? -1 :
+				    ma->mp->lineno > mb->mp->lineno;
+#else
 				return 0;
+#endif
 			file_magwarn1("Duplicate magic entry `%s'",
 			    ma->mp->desc);
 #ifndef COMPILE_ONLY
