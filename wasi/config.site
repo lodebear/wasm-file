@@ -1,0 +1,10 @@
+# Answers for configure tests that have to run a program, which a cross build
+# cannot do.
+
+# Load the database with one read() of the whole file. The emulated mmap() of
+# wasi-libc uses pread(), and the host opens the file again for each pread().
+ac_cv_func_mmap_fixed_mapped=no
+
+# Print "character special" for a device without its number. The host does not
+# tell the number.
+ac_cv_member_struct_stat_st_rdev=no

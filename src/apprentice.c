@@ -36,6 +36,9 @@ FILE_RCSID("@(#)$File: apprentice.c,v 1.376 2026/05/09 22:44:32 christos Exp $")
 #endif	/* lint */
 
 #include "magic.h"
+#ifdef __wasi__
+#include "compat.h"
+#endif
 #include "swap.h"
 #include <stdlib.h>
 #ifdef HAVE_UNISTD_H
@@ -480,7 +483,15 @@ apprentice_1(struct magic_set *ms, const char *fn, int action)
 	}
 
 #ifndef COMPILE_ONLY
-	map = apprentice_map(ms, fn);
+	map = NULL;
+#ifdef __wasi__
+	/* The component contains the default database: see wasi/database.c. */
+	if (compat_database != NULL && strcmp(fn, MAGIC) == 0)
+		map = apprentice_buf(ms, RCAST(struct magic *,
+		    CCAST(void *, compat_database)), compat_database_size);
+#endif
+	if (map == NULL)
+		map = apprentice_map(ms, fn);
 	if (map == NULL) {
 		if (ms->flags & MAGIC_CHECK)
 			file_magwarn(ms, "using regular magic file `%s'", fn);
@@ -1137,7 +1148,13 @@ apprentice_sort(const void *a, const void *b)
 		if (x == 0) {
 			// Don't warn for DER
 			if (mpa.type == FILE_DER)
+#ifdef __wasi__
+				/* This qsort() does not keep equal entries in order. */
+				return ma->mp->lineno < mb->mp->lineno ? -1 :
+				    ma->mp->lineno > mb->mp->lineno;
+#else
 				return 0;
+#endif
 			file_magwarn1("Duplicate magic entry `%s'",
 			    ma->mp->desc);
 #ifndef COMPILE_ONLY

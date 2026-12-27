@@ -61,6 +61,9 @@ typedef void (*sig_t)(int);
 #ifdef HAVE_SYS_WAIT_H
 #include <sys/wait.h>
 #endif
+#ifdef __wasi__
+#include "compat.h"
+#endif
 #if defined(HAVE_SYS_TIME_H)
 #include <sys/time.h>
 #endif
@@ -387,6 +390,32 @@ out:
 	DPRINTF("Zmagic returns %d\n", rv);
 	return rv;
 }
+#elif defined(__wasi__)
+/*
+ * A guest cannot start the program that uncompresses the data. Report an error
+ * for a compressed file: without it, -z and -Z would have no effect.
+ */
+file_protected int
+file_zmagic(struct magic_set *ms, const struct buffer *b,
+    const char *name __attribute__((__unused__)))
+{
+	size_t i, len;
+
+	if ((ms->flags & MAGIC_COMPRESS) == 0)
+		return 0;
+
+	for (i = 0; i < __arraycount(compr); i++) {
+		len = CAST(size_t, abs(compr[i].maglen));
+		if (b->flen < len || (compr[i].maglen < 0 ?
+		    !(*compr[i].u.func)(CAST(const unsigned char *, b->fbuf)) :
+		    memcmp(b->fbuf, compr[i].u.magic, len) != 0))
+			continue;
+		file_error(ms, 0, "cannot start a child process in this "
+		    "sandbox: %s %s", compr[i].argv[0], compr[i].argv[1]);
+		return -1;
+	}
+	return 0;
+}
 #endif
 /*
  * `safe' write for sockets and pipes.
@@ -485,6 +514,12 @@ file_protected int
 file_pipe2file(struct magic_set *ms, int fd, const void *startbuf,
     size_t nbytes)
 {
+#ifdef __wasi__
+	/* A guest cannot use a file after unlink(). Keep the data in memory. */
+	if ((fd = compat_pipe2file(fd, startbuf, nbytes)) == -1)
+		file_error(ms, errno, "cannot copy the data from the pipe");
+	return fd;
+#else
 	char buf[4096];
 	ssize_t r;
 	int tfd;
@@ -563,6 +598,7 @@ file_pipe2file(struct magic_set *ms, int fd, const void *startbuf,
 		return -1;
 	}
 	return fd;
+#endif
 }
 #if HAVE_FORK
 #ifdef BUILTIN_DECOMPRESS

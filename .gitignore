@@ -42,3 +42,6 @@ Makefile.in
 /src/magic.h
 
 /tests/test
+
+# WASI build (build-file-wasi.sh)
+/build-wasip2/
